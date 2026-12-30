@@ -20,6 +20,7 @@ import { facing, panelAngle } from "@/lib/ring";
 import { useUiStore, type Tier } from "@/store/ui";
 import { ease, ringInput, ringLabels, type IntroClock } from "./input";
 import type { RingLayout } from "./layout";
+import { redraw } from "./redraw";
 import type { SceneTokens } from "./tokens";
 
 /** Intro (docs/DESIGN.md): each panel rises 24px and fades in, 60ms after the last. */
@@ -146,7 +147,8 @@ export function ProjectPanel({
   // The icon is an SVG file drawn as a texture. The browser rasterizes it once at the
   // size written in the file; a failed download just leaves the pane without art.
   const poster = useMemo(() => {
-    const texture = new TextureLoader().load(icon);
+    // `redraw`: the icon arrives after the first frame, which on demand may be the only one.
+    const texture = new TextureLoader().load(icon, redraw);
     texture.colorSpace = SRGBColorSpace;
     return texture;
   }, [icon]);
@@ -300,6 +302,7 @@ export function ProjectPanel({
           onPointerOver={(event) => {
             event.stopPropagation();
             hovered.current = true;
+            redraw();
             // On the element under the pointer: the stage's grab cursor would win
             // over one set on <body>.
             const target = event.nativeEvent.target;
@@ -310,13 +313,16 @@ export function ProjectPanel({
           }}
           onPointerDown={() => {
             pressed.current = true;
+            redraw();
           }}
           onPointerUp={() => {
             pressed.current = false;
+            redraw();
           }}
           onPointerOut={() => {
             hovered.current = false;
             pressed.current = false;
+            redraw();
             if (cursorTarget.current) cursorTarget.current.style.cursor = "";
           }}
         >

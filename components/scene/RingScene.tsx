@@ -16,6 +16,7 @@ import { runRingAction, runRingKey } from "./actions";
 import { useMediaQuery, usePageVisible } from "./hooks";
 import { ringInput, ringLabels } from "./input";
 import { COMPACT_LAYOUT, FULL_LAYOUT } from "./layout";
+import { redraw } from "./redraw";
 import { Renderer } from "./Renderer";
 import type { RingProject } from "./Ring";
 import { RingControls } from "./RingControls";
@@ -238,6 +239,8 @@ export default function RingScene({
       if (!ringInput.dragging && Math.abs(distance) < 6) return;
       ringInput.dragging = true;
       ringInput.drag = distance * perPixel;
+      // `ringInput` is not the store: on demand, the canvas has to be told.
+      redraw();
     };
     const onEnd = (end: globalThis.PointerEvent) => {
       window.removeEventListener("pointermove", onMove);
@@ -252,6 +255,9 @@ export default function RingScene({
       );
       ringInput.dragging = false;
       ringInput.drag = 0;
+      // A short drag can end on the panel it started from: no store change, but the
+      // ring still has to settle back.
+      redraw();
       const target = projects[index];
       if (target) useUiStore.getState().setFrontProject(target.id);
     };
@@ -288,6 +294,7 @@ export default function RingScene({
           // would otherwise re-blur a moving canvas every frame.
           running={(showing || !created) && onScreen && pageVisible && !(panelOpen && !desktop)}
           ceiling={software ? "low" : desktop ? "high" : "medium"}
+          onDemand={reducedMotion}
           pinned={setup.pinnedTier !== null}
           onReady={onReady}
           onContextLost={onContextLost}

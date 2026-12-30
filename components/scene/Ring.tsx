@@ -97,7 +97,7 @@ export function Ring({
     [textures],
   );
 
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
     const ring = group.current;
     if (!ring) return;
     const frontId = useUiStore.getState().frontProjectId;
@@ -110,9 +110,13 @@ export function Ring({
       // Stick to the pointer, and measure the speed: on release the spring starts
       // from it, so the ring keeps moving the way it was thrown instead of stopping
       // dead and starting again.
-      const next = ease(turn.value, ringInput.anchor + ringInput.drag, DRAG_RATE, delta, false);
+      const target = ringInput.anchor + ringInput.drag;
+      const next = ease(turn.value, target, DRAG_RATE, delta, false);
       if (delta > 0) turn.velocity = (next - turn.value) / delta;
       turn.value = next;
+      // Still catching up with the pointer: when frames are drawn on demand, ask for
+      // the next one (in the normal loop this does nothing).
+      if (Math.abs(target - next) > 1e-4) state.invalidate();
     } else if (reducedMotion) {
       turn.value = rotationFor(frontIndex, count, turn.value);
       turn.velocity = 0;

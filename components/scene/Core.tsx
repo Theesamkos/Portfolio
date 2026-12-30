@@ -85,7 +85,12 @@ export function Core({
       const current = halo.current.uniforms.uActivity;
       const pulseUniform = halo.current.uniforms.uPulse;
       // Activity eases in and out over about a third of a second.
-      if (current) current.value += (activity - current.value) * Math.min(1, delta * 9);
+      if (current) {
+        current.value += (activity - current.value) * Math.min(1, delta * 9);
+        // Land on the target, and until then keep drawing when frames are on demand.
+        if (Math.abs(activity - current.value) < 0.002) current.value = activity;
+        else state.invalidate();
+      }
       if (pulseUniform) pulseUniform.value = pulse;
     }
     if (sphere.current && !reducedMotion) {
