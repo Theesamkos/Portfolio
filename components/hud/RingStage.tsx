@@ -17,16 +17,37 @@ const SLOT_HEIGHT = "min-h-91 lg:min-h-[calc(clamp(18rem,50svh,30rem)+4.75rem)]"
 const noteClass =
   "tracking-readout text-ink-dim flex items-center gap-2 font-mono text-xs uppercase";
 
+/** Long enough for the empty region to reach the accessibility tree before it changes. */
+const ANNOUNCE_DELAY = 150;
+
 /**
  * The list is the page, and stays: say why there is no ring, once, quietly. The slot
  * collapses around this note (see `RingStage`), so it is an ordinary line above the list.
+ *
+ * A live region (`role="status"`) is read out when its content *changes*. One that
+ * arrives with its text already inside has not changed, and many screen readers say
+ * nothing. So it mounts empty and gets its text a moment later; `min-h-6` holds the
+ * line's height meanwhile, so the list below does not move when the text arrives.
  */
-function RingUnavailable() {
+export function RingUnavailable() {
+  const [said, setSaid] = useState(false);
+  useEffect(() => {
+    const handle = window.setTimeout(() => setSaid(true), ANNOUNCE_DELAY);
+    return () => window.clearTimeout(handle);
+  }, []);
   return (
-    <p role="status" data-ring-note="unavailable" className={`${noteClass} justify-end pb-2`}>
-      3D view isn&apos;t available here
-      {/* One line on a phone; the rest is still read out. */}
-      <span className="max-sm:sr-only">— showing the list</span>
+    <p
+      role="status"
+      data-ring-note="unavailable"
+      className={`${noteClass} min-h-6 justify-end pb-2`}
+    >
+      {said ? (
+        <>
+          3D view isn&apos;t available here
+          {/* One line on a phone; the rest is still read out. */}
+          <span className="max-sm:sr-only">— showing the list</span>
+        </>
+      ) : null}
     </p>
   );
 }
