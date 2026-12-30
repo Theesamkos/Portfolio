@@ -61,16 +61,16 @@ Work one phase at a time on its own branch (`phase/<n>-<name>`). Exact prompts a
 ## Phase 4.5 — Ring and nav hardening
 **Lesson:** Tab follows the DOM, not the screen; reduced motion should change the render loop, not only the CSS.
 Works through items from "Later" while Phase 5 waits on API keys. Branch `feat/phase-4.5-hardening`.
-- [ ] Tab from the non-modal detail panel reaches the ring controls
-- [ ] The "3D view isn't available" note is announced by a live region
-- [ ] Render on demand under reduced motion; redraw on input and focus change only
-- [ ] Label math skipped on frames where ring, camera and stage have not moved
-- [ ] 3D chunk measured before and after; trimmed only where it is a clear win
-- [ ] Nav: active section underlined while scrolling; pill at full viewport width
-- [ ] Ring: blur on the non-front panels (high tier); minimum readable pane title size
-- [ ] Icons on the list cards
-- [ ] A `tagline` (≤ 40 characters) per project on the panes
-- [ ] No regression: Lighthouse, CLS 0, 60 fps on the high tier; code-reviewer and ui-auditor findings fixed
+- [x] Tab from the non-modal detail panel reaches the ring controls — the panel now sits before the projects section in the document; e2e: Tab from its last button lands on the stage, then Previous and Next, and Shift+Tab returns
+- [x] The "3D view isn't available" note is announced by a live region — it mounts empty and fills 150ms later (unit test, and e2e reads its text at the moment it mounts). Not heard in a real screen reader by anyone yet (Sam)
+- [x] Render on demand under reduced motion; redraw on input and focus change only — `frameloop="demand"`; e2e counts animation frames (fewer than 3 a second at rest) and checks keys, drag, a resize and switching the setting on an open page
+- [x] Label math skipped on frames where ring, camera and stage have not moved — unit-tested helper; no measurable saving (about 10 ms of script per second at rest before and after)
+- [x] 3D chunk measured before and after; trimmed only where it is a clear win — `pnpm size`: 323,346 → 299,393 bytes gzipped (−24 KB) by dropping drei's unused HDR loaders; the high tier is pixel-identical. `optimizePackageImports` saved nothing and was not kept
+- [x] Nav: active section underlined while scrolling; pill at full viewport width — IntersectionObservers only; e2e for scrolling, a followed link, a page opened at `/#about` and an interrupted jump. On screens wider than about 1200px the name sits left of the hero text: Sam to judge from `docs/screenshots/phase-4.5/`
+- [x] Ring: blur on the non-front panels (high tier); minimum readable pane title size — titles 12px and small print 10px on screen at 320, 375, 768, 1024 and 1280 (measured on all 8 projects); blur judged by eye, on software WebGL and in a 2x screenshot only
+- [x] Icons on the list cards — in the middle of each placeholder poster; e2e: 8 lazy images, no layout shift, LCP still the hero text
+- [x] A `tagline` (≤ 40 characters) per project on the panes — schema and unit test; the eight are drafts for Sam to correct
+- [x] No regression: Lighthouse, CLS 0, 60 fps on the high tier; code-reviewer and ui-auditor findings fixed — ring view 91 mobile / 100 desktop (`main` on the same machine: 87–89 / 100), accessibility 100, CLS 0; 120 fps idle and turning at 1440px and 375px (Apple M5, headless Chrome, GPU on). Code review: 4 findings, all fixed. UI audit: 0 high, 4 medium (2 fixed, 2 under "Later"), 6 low (4 fixed, 2 under "Later"). List view is **not** CLS 0 — see Handoff: it is the same on `main`
 
 ## Phase 5 — AI guide
 **Lesson:** grounding beats RAG here; tools drive UI; evals test prompts.
@@ -98,6 +98,15 @@ Works through items from "Later" while Phase 5 waits on API keys. Branch `feat/p
 ## Handoff
 _(updated at the end of each session)_
 
+**2026-12-30 — Phase 4.5 complete on `feat/phase-4.5-hardening`, waiting on Sam's review and merge.** Phases 1–4 are merged. Next: Phase 5, the AI guide, when the API keys exist.
+- **Found, not fixed — list view shifts on load:** `/?view=list` scores CLS 0.19–0.22 on every warm load, at 375px and 1280px, and so does `main` (0.189 on 4 of 5 loads; only the first load after a server start is 0, which is how Phase 4 recorded 0). The ring's slot is in the server HTML at full height and collapses during hydration, after the page has painted. Lighthouse catches it on about half its runs (performance 90 instead of 100). The no-WebGL path shifts the same way. The usual visit, `/` with WebGL, is CLS 0. A fix is under "Later"; it adds an inline script, so it is Sam's call.
+- **Sam to judge by eye** (`docs/screenshots/phase-4.5/`): the full-width nav pill on a wide screen; the blur on the side panes on a real retina screen; long titles wrapping to two or three lines on the phone's side panes; the eight taglines.
+- **Not verified by anyone:** the live region in a real screen reader; Safari and Firefox; a real phone.
+- **Checks:** typecheck and lint clean; 177 unit tests; 61 e2e tests.
+- **JavaScript (`pnpm size`):** first load 188,393 → 189,054 bytes gzipped (+0.6 KB: the nav's section tracking); lazy 3D chunk 323,346 → 299,393.
+- **Lighthouse 13.9.1, production build, headless Chrome (ring drawn in software, low tier), two runs each:** ring 91 / 91 mobile, 100 / 100 desktop, CLS 0; list 100 or 91 mobile, 100 or 90 desktop, depending on whether the run caught the shift above. Accessibility 100 on all eight runs. One earlier run scored the ring at 69 while other jobs were using the machine; it did not repeat.
+- **New rule for scene code:** under reduced motion the canvas draws on demand — see AGENTS.md "Reduced motion renders on demand".
+
 **2026-11-26 — Phase 4 complete on `phase/4-polish` (PR #10), waiting on Sam's merge.** Phases 1, 2, 2.5 and 3 are merged. Next: Phase 5, the AI guide.
 - **Phase 4 is closed:** Sam's real phone check passed on 2026-11-26, and the sheet opens at the title. The "sheet opens scrolled down" report was never reproduced in Chromium or WebKit emulation, so which of the guards fixed it is not known (scroll reset after the dialog opens, `preventScroll` on focus moves, always reopening at half height).
 - **Sam — securityheaders.com (A or better):** still open from Phase 1.
@@ -113,7 +122,8 @@ _(updated at the end of each session)_
 
 ## Later
 - Code room (if source sharing allowed and repos stay private) · custom domain · "More work" grid · Spanish version
-- Nav: underline the active section while scrolling · nav pill at full viewport width like the reference
-- Ring: blur on the non-front panels (high tier) · trim the 315 KB 3D chunk · render on demand under reduced motion · Tab from the non-modal panel should reach the ring · "name resolves last" intro · core-to-panel light trace (Phase 5) · skip the label math on frames where the ring, camera and stage have not moved · side-pane titles are 10px at 375px and 8.5px at 320px · put the icons on the list cards
-- Loading: the "3D view isn't available" note mounts already filled, so a screen reader may not announce it
-- Copy: a short tagline per project (about 40 characters) for the panes, in place of the 90-character pitch
+- List view: collapse the ring's slot before first paint for `?view=list` (an inline script in `<head>` that sets an attribute, CSS keyed on it, and its hash in the CSP) — removes the CLS of about 0.2 described in the Handoff. The no-WebGL path needs a different answer (WebGL cannot be probed before paint)
+- Nav: line the name and "Contact me" up with the content column on wide screens, or cap the pill's width (Sam's call)
+- Ring: "name resolves last" intro · core-to-panel light trace (Phase 5) · on the carousel, side-pane text runs 2–9px onto the front pane's edge (pad or clip the side labels) · at 1024px with the panel open the left pane's text is cut by the stage edge (fade the labels with the canvas's mask) · a side pane's index label sits on the icon of the pane behind it · long titles on the phone's side panes wrap over the icon
+- Ring view: opening the desktop panel makes the hero 91px taller and moves the ring down
+- First-load JS is 184.6 KB by `pnpm size` against the 150 KB line in docs/ARCHITECTURE.md; the two figures were never measured the same way — decide which one is the budget
