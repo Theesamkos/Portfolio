@@ -37,6 +37,13 @@ export default function HomePage() {
 
       <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 md:px-8">
         <Hero />
+        {/*
+          Here, not at the end of the page, for the Tab order: in ring view on desktop
+          the panel is not modal, so Tab leaves it for whatever follows it in the
+          document — and that must be the ring. It is `position: fixed`, so where it
+          sits in the document does not change where it is drawn.
+        */}
+        <DetailPanel projects={projects} />
         <ProjectList projects={projects} ring={<RingStage projects={ringProjects} />} />
         <About />
       </main>
@@ -65,8 +72,6 @@ export default function HomePage() {
           </ul>
         </GlassPanel>
       </footer>
-
-      <DetailPanel projects={projects} />
     </>
   );
 }
