@@ -28,6 +28,17 @@ import { readSceneTokens } from "./tokens";
 const DESKTOP = "(min-width: 1024px)";
 const INTRO_KEY = "ring-intro-seen";
 
+/**
+ * Text sizes on a pane. The render loop scales each label to fit its pane
+ * (`--pane-scale`, written by ProjectPanel), so a side pane on a phone would show a
+ * 16px title at 8–10px. `max()` picks whichever is larger: the designed size, or the
+ * size that comes out at the floor once it has been scaled — 12px for the title,
+ * 10px for the small print.
+ */
+const PANE_TITLE =
+  "text-[length:max(1rem,calc(12px/var(--pane-scale,1)))] lg:text-[length:max(1.25rem,calc(12px/var(--pane-scale,1)))]";
+const PANE_SMALL = "text-[length:max(0.75rem,calc(10px/var(--pane-scale,1)))]";
+
 /** The dot in a panel's corner: the same colors as the status chips (docs/DESIGN.md). */
 const STATUS_DOT: Record<RingProject["status"], string> = {
   live: "bg-live",
@@ -329,20 +340,20 @@ export default function RingScene({
               }}
             >
               <span className="flex items-center justify-between">
-                <span className="tracking-readout text-ink-dim font-mono text-xs">
+                <span className={`tracking-readout text-ink-dim font-mono ${PANE_SMALL}`}>
                   {projectPosition(project.order, count)}
                 </span>
                 <span className={`size-2.5 rounded-full ${STATUS_DOT[project.status]}`} />
               </span>
               <span className="flex flex-col gap-1">
-                <span className="text-base leading-tight font-bold lg:text-lg">
-                  {project.title}
-                </span>
+                <span className={`leading-tight font-bold ${PANE_TITLE}`}>{project.title}</span>
                 {/* The carousel's panes are too small for a second line of text; there
                     the pitch is one tap away, in the sheet. */}
                 {/* Full ink, not the dimmer shade: the pane under it is tinted glass over
                     a moving scene, and the dim shade fell under 4.5:1 on parts of it. */}
-                <span className="hidden text-xs leading-snug lg:block">{project.pitch}</span>
+                <span className={`hidden leading-snug lg:block ${PANE_SMALL}`}>
+                  {project.pitch}
+                </span>
               </span>
             </div>
           ))}

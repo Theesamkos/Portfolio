@@ -317,6 +317,12 @@ export function ProjectPanel({
         // Rounded, so a ring at rest produces the same string and no style write.
         const matrix = `matrix(${a.toFixed(4)},${b.toFixed(4)},${c.toFixed(4)},${d.toFixed(4)},${topLeft.x.toFixed(1)},${topLeft.y.toFixed(1)})`;
         if (label.style.transform !== matrix) label.style.transform = matrix;
+        // How much the matrix shrinks the text, for the minimum size in RingScene:
+        // a font size set in CSS is multiplied by this, so CSS alone cannot set a floor.
+        const shrink = Math.hypot(c, d).toFixed(2);
+        if (label.style.getPropertyValue("--pane-scale") !== shrink) {
+          label.style.setProperty("--pane-scale", shrink);
+        }
         const order = String(Math.round(toCamera * 10));
         if (label.style.zIndex !== order) label.style.zIndex = order;
       }
