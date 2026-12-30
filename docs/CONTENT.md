@@ -7,7 +7,8 @@
 Project {
   id: string            // kebab-case, stable
   title: string
-  pitch: string         // one line, ≤ 90 chars
+  pitch: string         // one line, ≤ 90 chars — list card and detail panel
+  tagline: string       // a few words, ≤ 40 chars — the ring's panes
   bullets: [string, string, string]  // impact, ≤ 110 chars each
   skills: string[]      // e.g. "RAG", "LangGraph", "Computer Vision"
   tags: string[]        // e.g. "agents", "edtech", "safety"
@@ -41,6 +42,8 @@ Sentinel Six team credit: Gauntlet AI capstone (G4-Prime-Capstone). Sam = produc
 
 **Draft copy (Phase 2):** `bullets`, `tags` and `stack` in `content/projects.ts` were drafted from this table and state no metrics. Phase 7 rewrites them from each repo. `stack` lists only technologies named above, so some are empty.
 
+**Taglines (Phase 4.5):** drafts, made only from the pitch and bullet wording above — Sam corrects them. Software Factory "Spec in, verified mergeable code out" · Math Tiles "Webcam reads physical math tiles" · ChatBridge "Sandboxed learning apps in a K-12 tutor" · LegacyLens "Cited answers from COBOL, Fortran and C" · Sentinel Six "Pose tracking that coaches stance" · Autonomous Ad Engine "Generates, grades and fixes its own ads" · ServiceCore "GPS-verified time, job costing, payroll" · Acme Invoice Agent "LangGraph agents, invoice to payment".
+
 **Schema rules beyond the field types:** `live` needs `links.demo`, `video` needs `links.video`, `team` needs `team`, and `links.repo` is allowed only when `visibility` is `public`.
 
 ## Status at launch (v1)
@@ -50,7 +53,7 @@ Set `status` from what actually works on launch day: `live` only if the demo lin
 | File | Spec |
 |---|---|
 | `poster.webp` | 1600×1000, < 200 KB — used on the list card + OG image |
-| `icon.svg` | The icon on the ring panel. Self-contained SVG under 4 KB with `width`/`height` set (it is drawn as a WebGL texture). Generated placeholders until Phase 7 |
+| `icon.svg` | The icon on the ring panel and in the middle of the list card's placeholder poster. Self-contained SVG under 4 KB with `width`/`height` set (it is drawn as a WebGL texture, and as a lazy `<img>` on the card — never inline: the files reuse gradient ids). Generated placeholders until Phase 7 |
 | `shot-1..5.webp` | 1600px wide, < 250 KB each, real UI from a real run |
 | demo video | 60–90s, 1080p, hosted on YouTube (unlisted) or Vercel Blob; link in `links.video` |
 

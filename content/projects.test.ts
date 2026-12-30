@@ -76,6 +76,7 @@ describe("projectSchema", () => {
     id: "example-project",
     title: "Example",
     pitch: "One line",
+    tagline: "A few words",
     bullets: ["one", "two", "three"],
     skills: ["Testing"],
     tags: [],
@@ -103,6 +104,11 @@ describe("projectSchema", () => {
 
   test("rejects a pitch over 90 characters", () => {
     rejects({ pitch: "x".repeat(91) });
+  });
+
+  test("rejects a tagline over 40 characters", () => {
+    rejects({ tagline: "x".repeat(41) });
+    expect(projectSchema.safeParse({ ...valid, tagline: "x".repeat(40) }).success).toBe(true);
   });
 
   test("rejects a bullet over 110 characters", () => {

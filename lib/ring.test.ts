@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  changedSince,
   TAU,
   dampingFor,
   facing,
@@ -151,5 +152,31 @@ describe("smoothDamp", () => {
     const before = spring.velocity;
     smoothDamp(spring, 2, smoothTimeFor(0.6), 1 / 60);
     expect(spring.velocity).toBeGreaterThan(before * 0.9);
+  });
+});
+
+describe("changedSince", () => {
+  test("is true the first time, then false until a value moves", () => {
+    const last: number[] = [];
+    expect(changedSince(last, [1, 2, 3])).toBe(true);
+    expect(changedSince(last, [1, 2, 3])).toBe(false);
+    expect(changedSince(last, [1, 2.5, 3])).toBe(true);
+    expect(changedSince(last, [1, 2.5, 3])).toBe(false);
+  });
+
+  test("remembers the new values without keeping the caller's list", () => {
+    const last: number[] = [];
+    const next = [4, 5];
+    changedSince(last, next);
+    next[0] = 9;
+    expect(last).toEqual([4, 5]);
+    expect(changedSince(last, next)).toBe(true);
+  });
+
+  test("a list of a different length counts as changed", () => {
+    const last = [1, 2, 3];
+    expect(changedSince(last, [1, 2])).toBe(true);
+    expect(last).toEqual([1, 2]);
+    expect(changedSince(last, [1, 2])).toBe(false);
   });
 });

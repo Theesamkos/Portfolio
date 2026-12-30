@@ -22,6 +22,8 @@ export const projectSchema = z
     id: z.string().regex(kebabCase, "id must be kebab-case"),
     title: z.string().min(1),
     pitch: z.string().min(1).max(90),
+    /** The pitch at a glance, for the ring's panes: small glass has room for a few words. */
+    tagline: z.string().min(1).max(40),
     bullets: z
       .tuple([z.string().min(1).max(110), z.string().min(1).max(110), z.string().min(1).max(110)])
       .readonly(),

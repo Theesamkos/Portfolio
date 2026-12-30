@@ -62,7 +62,9 @@ test.describe("list view", () => {
     await expect(skipLink).toBeInViewport();
   });
 
-  test("placeholder posters are drawn inline and request no images", async ({ page }) => {
+  test("placeholder posters are drawn inline; the only images are the lazy project icons", async ({
+    page,
+  }) => {
     const imageRequests: string[] = [];
     page.on("request", (request) => {
       if (request.resourceType() === "image" && !request.url().endsWith("/icon.svg")) {
@@ -73,8 +75,18 @@ test.describe("list view", () => {
     await page.goto(LIST);
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
 
-    await expect(page.locator("article > svg")).toHaveCount(8);
-    await expect(page.locator("article img")).toHaveCount(0);
+    await expect(page.locator('article [data-poster="placeholder"] > svg')).toHaveCount(8);
+    // One icon per card, in the middle of its poster — never eager, so never the LCP.
+    const icons = page.locator("article img");
+    await expect(icons).toHaveCount(8);
+    for (const icon of await icons.all()) {
+      await expect(icon).toHaveAttribute("loading", "lazy");
+      await expect(icon).toHaveAttribute("src", /^\/projects\/[a-z0-9-]+\/icon\.svg$/);
+      await expect(icon).toHaveAttribute("alt", "");
+      expect(await icon.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(
+        0,
+      );
+    }
     expect(imageRequests).toEqual([]);
   });
 });
@@ -497,3 +509,63 @@ for (const width of [320, 768, 1024]) {
     }
   });
 }
+
+test("the nav underlines the section on screen, and the one just asked for", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(LIST);
+  const nav = page.getByRole("navigation", { name: "Primary" });
+  const current = nav.locator('a[aria-current="location"]');
+
+  // The projects start under the hero, in the first screen: Projects is current from the top.
+  await expect(current).toHaveText("Projects");
+  await page.mouse.wheel(0, 600);
+  await expect(current).toHaveText("Projects");
+  // The underline is the link's ::after, shown only on the current link.
+  const underline = (name: string) =>
+    nav
+      .getByRole("link", { name, exact: true })
+      .evaluate((link) => getComputedStyle(link, "::after").opacity);
+  await expect.poll(() => underline("Projects")).toBe("1");
+  expect(await underline("About")).toBe("0");
+
+  // About and Contact share the last screen; the link that was followed wins.
+  await nav.getByRole("link", { name: "About", exact: true }).click();
+  await expect(current).toHaveText("About");
+  await nav.getByRole("link", { name: "Contact", exact: true }).click();
+  await expect(current).toHaveText("Contact");
+  await expect(current).toHaveCount(1);
+});
+
+test("a page opened at /#about underlines About, not the last section in view", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${LIST}#about`);
+  const current = page
+    .getByRole("navigation", { name: "Primary" })
+    .locator('a[aria-current="location"]');
+  await expect(current).toHaveText("About");
+});
+
+test("scrolling by hand during a jump hands the underline back to position", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(LIST);
+  const nav = page.getByRole("navigation", { name: "Primary" });
+  const current = nav.locator('a[aria-current="location"]');
+
+  // Contact is a long smooth scroll away; the wheel interrupts it almost at once.
+  await nav.getByRole("link", { name: "Contact", exact: true }).click();
+  await expect(current).toHaveText("Contact");
+  await page.mouse.wheel(0, 500);
+  await expect(current).toHaveText("Projects");
+  await expect(page.locator("#contact")).not.toBeInViewport();
+});
+
+test("the nav pill spans the viewport inside the page gutter", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto(LIST);
+  const pill = (await page.getByRole("banner").locator("> *").first().boundingBox())!;
+  // 32px gutter each side from 1024px.
+  expect(Math.round(pill.x)).toBe(32);
+  expect(Math.round(pill.x + pill.width)).toBe(1920 - 32);
+});

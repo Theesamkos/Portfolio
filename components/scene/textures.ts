@@ -36,7 +36,7 @@ export function paneTint(tokens: SceneTokens): CanvasTexture {
   return draw(4, 128, (context) => {
     const gradient = context.createLinearGradient(0, 0, 0, 128);
     // On the pane's face the canvas ends up bottom-first: stop 0 is the bottom edge.
-    // Kept light: the title and pitch sit on this end of the gradient.
+    // Kept light: the title and tagline sit on this end of the gradient.
     gradient.addColorStop(0, withAlpha(tokens.glassTint, 0.45));
     gradient.addColorStop(0.55, withAlpha(tokens.glassTint, 0.2));
     gradient.addColorStop(0.85, withAlpha(tokens.white, 0.15));
@@ -90,5 +90,32 @@ export function softGlow(tokens: SceneTokens): CanvasTexture {
     gradient.addColorStop(1, withAlpha(tokens.glow, 0));
     context.fillStyle = gradient;
     context.fillRect(0, 0, 128, 128);
+  });
+}
+
+/** The icon is shrunk to this many pixels a side, which is what throws the detail away… */
+const SOFT_DETAIL = 48;
+/** …and drawn back up to this many, smoothed, so the texture itself has no hard pixels. */
+const SOFT_SIZE = 192;
+
+/**
+ * A blurred copy of an image: shrunk, then enlarged again with smoothing. The cheapest
+ * blur there is — no shader, no extra pass — and it works in every browser (canvas
+ * `filter: blur()` does not). Enlarging on the canvas, not on the GPU, matters on a
+ * 2x screen: there the pane's icon is over 200 pixels wide, and a 48-pixel texture
+ * stretched that far shows its pixels as stair-steps instead of a blur.
+ */
+export function softCopy(image: CanvasImageSource): CanvasTexture {
+  const small = document.createElement("canvas");
+  small.width = SOFT_DETAIL;
+  small.height = SOFT_DETAIL;
+  const shrink = small.getContext("2d");
+  if (shrink) {
+    shrink.imageSmoothingQuality = "high";
+    shrink.drawImage(image, 0, 0, SOFT_DETAIL, SOFT_DETAIL);
+  }
+  return draw(SOFT_SIZE, SOFT_SIZE, (context) => {
+    context.imageSmoothingQuality = "high";
+    context.drawImage(small, 0, 0, SOFT_SIZE, SOFT_SIZE);
   });
 }

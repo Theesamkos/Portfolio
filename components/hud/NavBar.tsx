@@ -2,6 +2,7 @@ import { Button } from "@/components/ui/Button";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { MenuIcon } from "@/components/ui/icons";
 import { navLinks, site } from "@/lib/site";
+import { NavLinks } from "./NavLinks";
 import { NavMenu } from "./NavMenu";
 import { ViewToggle } from "./ViewToggle";
 
@@ -16,7 +17,8 @@ const linkClass =
 /**
  * The sticky glass nav bar (docs/DESIGN.md). Desktop: name, anchor links, "List view"
  * and "Contact me". Under 1024px: name, "List view" and a menu button; the links and
- * "Contact me" move into the menu. Everything is a plain link, so it works without JS.
+ * "Contact me" move into the menu. Everything is a plain link, so it works without JS;
+ * with it, the desktop links underline the section on screen (NavLinks).
  *
  * "List view" is a link to the project list until the ring has loaded, then a toggle
  * between the ring and the list (ViewToggle).
@@ -25,32 +27,28 @@ export function NavBar() {
   const email = site.contact[0];
 
   return (
-    <header className="sticky top-4 z-30 mx-auto mt-4 w-full max-w-6xl px-4 lg:px-8">
+    // No max width: the pill spans the viewport inside the page gutter
+    // (docs/design/reference-hero-light.png), while the content below stays at 6xl.
+    <header className="sticky top-4 z-30 mt-4 w-full px-4 lg:px-8">
       <GlassPanel
         strong
         radius="pill"
-        className="flex min-h-14 items-center gap-3 py-1.5 pr-1.5 pl-5 lg:pl-6"
+        // From 1024px a three-column grid, so the links sit in the middle of the pill
+        // and not in the middle of what the name and the buttons leave over.
+        className="flex min-h-14 items-center gap-3 py-1.5 pr-1.5 pl-5 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:pl-6"
       >
         <a
           href="#top"
-          className="text-ink inline-flex min-h-11 shrink-0 items-center text-lg font-bold whitespace-nowrap"
+          className="text-ink inline-flex min-h-11 shrink-0 items-center text-lg font-bold whitespace-nowrap lg:justify-self-start"
         >
           {site.name}
         </a>
 
-        <nav aria-label="Primary" className="mx-auto hidden lg:block">
-          <ul role="list" className="flex items-center gap-8">
-            {navLinks.map(({ label, href }) => (
-              <li key={label}>
-                <a href={href} className={linkClass}>
-                  {label}
-                </a>
-              </li>
-            ))}
-          </ul>
+        <nav aria-label="Primary" className="hidden lg:block">
+          <NavLinks links={navLinks} className={linkClass} />
         </nav>
 
-        <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-0">
+        <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-0 lg:justify-self-end">
           <ViewToggle />
           {/* The wrapper hides it: `hidden` on the Button would lose to its own `inline-flex`. */}
           <span className="hidden lg:contents">

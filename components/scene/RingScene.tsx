@@ -16,6 +16,7 @@ import { runRingAction, runRingKey } from "./actions";
 import { useMediaQuery, usePageVisible } from "./hooks";
 import { ringInput, ringLabels } from "./input";
 import { COMPACT_LAYOUT, FULL_LAYOUT } from "./layout";
+import { redraw } from "./redraw";
 import { Renderer } from "./Renderer";
 import type { RingProject } from "./Ring";
 import { RingControls } from "./RingControls";
@@ -26,6 +27,17 @@ import { readSceneTokens } from "./tokens";
 /** Matches Tailwind's `lg` and the detail panel: full ring from here, carousel below. */
 const DESKTOP = "(min-width: 1024px)";
 const INTRO_KEY = "ring-intro-seen";
+
+/**
+ * Text sizes on a pane. The render loop scales each label to fit its pane
+ * (`--pane-scale`, written by ProjectPanel), so a side pane on a phone would show a
+ * 16px title at 8–10px. `max()` picks whichever is larger: the designed size, or the
+ * size that comes out at the floor once it has been scaled — 12px for the title,
+ * 10px for the small print.
+ */
+const PANE_TITLE =
+  "text-[length:max(1rem,calc(12px/var(--pane-scale,1)))] lg:text-[length:max(1.25rem,calc(12px/var(--pane-scale,1)))]";
+const PANE_SMALL = "text-[length:max(0.75rem,calc(10px/var(--pane-scale,1)))]";
 
 /** The dot in a panel's corner: the same colors as the status chips (docs/DESIGN.md). */
 const STATUS_DOT: Record<RingProject["status"], string> = {
@@ -238,6 +250,8 @@ export default function RingScene({
       if (!ringInput.dragging && Math.abs(distance) < 6) return;
       ringInput.dragging = true;
       ringInput.drag = distance * perPixel;
+      // `ringInput` is not the store: on demand, the canvas has to be told.
+      redraw();
     };
     const onEnd = (end: globalThis.PointerEvent) => {
       window.removeEventListener("pointermove", onMove);
@@ -252,6 +266,9 @@ export default function RingScene({
       );
       ringInput.dragging = false;
       ringInput.drag = 0;
+      // A short drag can end on the panel it started from: no store change, but the
+      // ring still has to settle back.
+      redraw();
       const target = projects[index];
       if (target) useUiStore.getState().setFrontProject(target.id);
     };
@@ -288,6 +305,7 @@ export default function RingScene({
           // would otherwise re-blur a moving canvas every frame.
           running={(showing || !created) && onScreen && pageVisible && !(panelOpen && !desktop)}
           ceiling={software ? "low" : desktop ? "high" : "medium"}
+          onDemand={reducedMotion}
           pinned={setup.pinnedTier !== null}
           onReady={onReady}
           onContextLost={onContextLost}
@@ -322,20 +340,21 @@ export default function RingScene({
               }}
             >
               <span className="flex items-center justify-between">
-                <span className="tracking-readout text-ink-dim font-mono text-xs">
+                <span className={`tracking-readout text-ink-dim font-mono ${PANE_SMALL}`}>
                   {projectPosition(project.order, count)}
                 </span>
                 <span className={`size-2.5 rounded-full ${STATUS_DOT[project.status]}`} />
               </span>
               <span className="flex flex-col gap-1">
-                <span className="text-base leading-tight font-bold lg:text-lg">
-                  {project.title}
-                </span>
-                {/* The carousel's panes are too small for a second line of text; there
-                    the pitch is one tap away, in the sheet. */}
+                <span className={`leading-tight font-bold ${PANE_TITLE}`}>{project.title}</span>
+                {/* A few words, not the 90-character pitch: that wrapped to three lines
+                    of small print. The carousel's panes are too small even for this;
+                    there the pitch is one tap away, in the sheet. */}
                 {/* Full ink, not the dimmer shade: the pane under it is tinted glass over
                     a moving scene, and the dim shade fell under 4.5:1 on parts of it. */}
-                <span className="hidden text-xs leading-snug lg:block">{project.pitch}</span>
+                <span className={`hidden leading-snug text-balance lg:block ${PANE_SMALL}`}>
+                  {project.tagline}
+                </span>
               </span>
             </div>
           ))}

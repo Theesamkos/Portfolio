@@ -18,7 +18,8 @@ import type { SceneTokens } from "./tokens";
 export type RingProject = {
   id: ProjectId;
   title: string;
-  pitch: string;
+  /** A few words under the title; the full pitch is in the detail panel. */
+  tagline: string;
   status: ProjectStatus;
   order: number;
   /** Site-relative path of the panel's icon, e.g. `/projects/math-tiles/icon.svg`. */
@@ -97,7 +98,7 @@ export function Ring({
     [textures],
   );
 
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
     const ring = group.current;
     if (!ring) return;
     const frontId = useUiStore.getState().frontProjectId;
@@ -110,9 +111,13 @@ export function Ring({
       // Stick to the pointer, and measure the speed: on release the spring starts
       // from it, so the ring keeps moving the way it was thrown instead of stopping
       // dead and starting again.
-      const next = ease(turn.value, ringInput.anchor + ringInput.drag, DRAG_RATE, delta, false);
+      const target = ringInput.anchor + ringInput.drag;
+      const next = ease(turn.value, target, DRAG_RATE, delta, false);
       if (delta > 0) turn.velocity = (next - turn.value) / delta;
       turn.value = next;
+      // Still catching up with the pointer: when frames are drawn on demand, ask for
+      // the next one (in the normal loop this does nothing).
+      if (Math.abs(target - next) > 1e-4) state.invalidate();
     } else if (reducedMotion) {
       turn.value = rotationFor(frontIndex, count, turn.value);
       turn.velocity = 0;
@@ -121,6 +126,9 @@ export function Ring({
       // and lands exactly on the target — so a ring at rest writes nothing.
       smoothDamp(turn, rotationFor(frontIndex, count, turn.value), tokens.ringSmoothTime, delta);
     }
+    // The panels ran before this and saw the old angle. If it changed, one more frame
+    // lets them and their labels catch up (it matters when frames are drawn on demand).
+    if (turn.value !== ringInput.rotation) state.invalidate();
     ring.rotation.y = turn.value;
     ringInput.rotation = ring.rotation.y;
     introRef.current += delta;

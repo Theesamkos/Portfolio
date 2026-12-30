@@ -18,6 +18,7 @@ const seed = [
     id: "software-factory",
     title: "Software Factory",
     pitch: "A pipeline that turns a written spec into verified, mergeable code",
+    tagline: "Spec in, verified mergeable code out",
     bullets: [
       "Takes a written spec and carries it through to code that is verified and ready to merge",
       "Orchestrates multiple agents and routes work across more than one model",
@@ -40,6 +41,7 @@ const seed = [
     id: "math-tiles",
     title: "Math Tiles",
     pitch: "Physical math tiles read by a webcam — live at an AI-driven school",
+    tagline: "Webcam reads physical math tiles",
     bullets: [
       "A webcam reads physical math tiles in real time using computer vision",
       "Built as a progressive web app that runs in the browser",
@@ -62,6 +64,7 @@ const seed = [
     id: "chatbridge",
     title: "ChatBridge",
     pitch: "A K-12 AI tutor that runs sandboxed learning apps inside chat, safely",
+    tagline: "Sandboxed learning apps in a K-12 tutor",
     bullets: [
       "A K-12 AI tutor that runs learning apps inside the chat",
       "Each learning app runs in a sandbox",
@@ -84,6 +87,7 @@ const seed = [
     id: "legacylens",
     title: "LegacyLens",
     pitch: "Ask questions of COBOL, Fortran, and C codebases and get cited answers",
+    tagline: "Cited answers from COBOL, Fortran and C",
     bullets: [
       "Ask questions of COBOL, Fortran and C codebases",
       "Answers come back with citations",
@@ -106,6 +110,7 @@ const seed = [
     id: "sentinel-six",
     title: "Sentinel Six",
     pitch: "Real-time pose tracking that coaches stance against training doctrine",
+    tagline: "Pose tracking that coaches stance",
     bullets: [
       "Tracks body pose in real time with MediaPipe",
       "A rule engine checks each stance against training doctrine and coaches corrections",
@@ -130,6 +135,7 @@ const seed = [
     id: "autonomous-ad-engine",
     title: "Autonomous Ad Engine",
     pitch: "Generates ads, grades them on 5 dimensions, and fixes its own failures",
+    tagline: "Generates, grades and fixes its own ads",
     bullets: [
       "Generates ads, then grades each one on five dimensions with an LLM judge",
       "Ads that fail the grade go back through a self-healing loop",
@@ -152,6 +158,7 @@ const seed = [
     id: "servicecore",
     title: "ServiceCore",
     pitch: "Field ops platform: GPS-verified time, job costing, payroll, QuickBooks export",
+    tagline: "GPS-verified time, job costing, payroll",
     bullets: [
       "GPS-verified time tracking with geofencing",
       "Job costing and payroll in one field-operations platform",
@@ -174,6 +181,7 @@ const seed = [
     id: "acme-invoice-agent",
     title: "Acme Invoice Agent",
     pitch: "Four LangGraph agents take an invoice from intake to payment with an audit trail",
+    tagline: "LangGraph agents, invoice to payment",
     // Bullets checked against the repo's README and source (Nov 2026), not drafts.
     bullets: [
       "Deterministic, LLM-free validation checks every invoice against a SQLite inventory and payment ledger",

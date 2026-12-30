@@ -1,7 +1,7 @@
 "use client";
 
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Color,
   SRGBColorSpace,
@@ -16,10 +16,12 @@ import {
   Vector3,
 } from "three";
 import type { ProjectId } from "@/content/projects";
-import { facing, panelAngle } from "@/lib/ring";
+import { changedSince, facing, panelAngle } from "@/lib/ring";
 import { useUiStore, type Tier } from "@/store/ui";
 import { ease, ringInput, ringLabels, type IntroClock } from "./input";
 import type { RingLayout } from "./layout";
+import { redraw } from "./redraw";
+import { softCopy } from "./textures";
 import type { SceneTokens } from "./tokens";
 
 /** Intro (docs/DESIGN.md): each panel rises 24px and fades in, 60ms after the last. */
@@ -43,9 +45,17 @@ const EDGE_BOOST = 5;
 /**
  * The low tier has no post-processing pass, so the browser blends the canvas into the
  * page itself and translucent layers come out heavier. The tint is thinned to match;
- * at full strength the pitch would sit on a band too dark for its contrast.
+ * at full strength the tagline would sit on a band too dark for its contrast.
  */
 const LOW_TIER_TINT = 0.4;
+/**
+ * High tier: a pane turned away from the camera shows a soft copy of its icon, a
+ * hint of depth of field. `facing` is 1 for the front pane and about 0.7 for its
+ * neighbors (8 panes, 45° apart): fully soft from there back, sharp at the front.
+ * Only the art softens — the text on a pane is never blurred.
+ */
+const SOFT_BELOW = 0.72;
+const SHARP_ABOVE = 0.97;
 /** The glow texture is this much larger than the pane it sits behind. */
 export const AURA_SCALE = 1.5;
 /**
@@ -59,6 +69,9 @@ const TURN = 0.62;
 const topLeft = new Vector3();
 const topRight = new Vector3();
 const bottomLeft = new Vector3();
+
+/** Scratch list of everything a label's place on screen depends on; reused every frame. */
+const labelInputs: number[] = [];
 
 /** A point on the pane, in the pane's own space → screen pixels (written into `out`). */
 function toScreen(
@@ -88,7 +101,7 @@ export type PanelTextures = { tint: Texture; aura: Texture };
 
 /**
  * One project on the ring: a rounded pane of glass, the project's icon and an outline
- * that lights up when the panel is in front. Its title, pitch and `01 / 08` label are
+ * that lights up when the panel is in front. Its title, tagline and `01 / 08` label are
  * real DOM text (rendered by RingScene, never baked into a texture); this component only
  * tells that DOM node where the pane is on screen.
  *
@@ -129,6 +142,13 @@ export function ProjectPanel({
   const edge = useRef<MeshBasicMaterial>(null);
   const aura = useRef<MeshBasicMaterial>(null);
   const art = useRef<MeshBasicMaterial>(null);
+  const softArt = useRef<MeshBasicMaterial>(null);
+  /** The icon's opacity before it is split between the sharp and the soft copy. */
+  const artLevel = useRef(0);
+  /** The icon and its soft copy (textures.ts), once the file has loaded. */
+  const [iconArt, setIconArt] = useState<{ sharp: Texture; soft: Texture } | null>(null);
+  /** `labelInputs` as of the last frame that placed this panel's label. */
+  const placedWith = useRef<number[]>([]);
   const hovered = useRef(false);
   const pressed = useRef(false);
   /** The element the hover cursor was set on, so it can be reset on unmount. */
@@ -145,12 +165,23 @@ export function ProjectPanel({
   );
   // The icon is an SVG file drawn as a texture. The browser rasterizes it once at the
   // size written in the file; a failed download just leaves the pane without art.
-  const poster = useMemo(() => {
-    const texture = new TextureLoader().load(icon);
+  // Loaded in an effect so a download that lands after the panel is gone, or after
+  // its icon changed, is dropped instead of building textures nobody will dispose of.
+  useEffect(() => {
+    let cancelled = false;
+    const texture = new TextureLoader().load(icon, (loaded) => {
+      if (cancelled) return;
+      setIconArt({ sharp: loaded, soft: softCopy(loaded.image as CanvasImageSource) });
+      // The icon arrives after the first frame, which on demand may be the only one.
+      redraw();
+    });
     texture.colorSpace = SRGBColorSpace;
-    return texture;
+    return () => {
+      cancelled = true;
+      texture.dispose();
+    };
   }, [icon]);
-  useEffect(() => () => poster.dispose(), [poster]);
+  useEffect(() => () => iconArt?.soft.dispose(), [iconArt]);
   // A panel can unmount while hovered; don't leave the pointer cursor behind.
   useEffect(
     () => () => {
@@ -203,14 +234,23 @@ export function ProjectPanel({
         reducedMotion || appear < 1,
       );
     }
-    if (art.current) {
-      art.current.opacity = ease(
-        art.current.opacity,
-        dim * visible,
-        tokens.ringRate,
-        delta,
-        reducedMotion || appear < 1,
-      );
+    artLevel.current = ease(
+      artLevel.current,
+      dim * visible,
+      tokens.ringRate,
+      delta,
+      reducedMotion || appear < 1,
+    );
+    // Crossfade between the icon and its soft copy as the pane turns away.
+    const sharp = softArt.current
+      ? Math.min(1, Math.max(0, (toCamera - SOFT_BELOW) / (SHARP_ABOVE - SOFT_BELOW)))
+      : 1;
+    // Each copy is at full strength for half of the turn and fades over the other
+    // half. Fading both across the whole turn (`sharp` and `1 - sharp`) left the icon
+    // pale in the middle: two half-transparent layers cover less than one solid one.
+    if (art.current) art.current.opacity = artLevel.current * Math.min(1, 2 * sharp);
+    if (softArt.current) {
+      softArt.current.opacity = artLevel.current * Math.min(1, 2 * (1 - sharp));
     }
     if (tint.current) tint.current.opacity = dim * visible * (tier === "low" ? LOW_TIER_TINT : 1);
     if (frame.current) frame.current.opacity = 0.9 * dim * visible;
@@ -241,17 +281,45 @@ export function ProjectPanel({
       const readable = Math.min(1, Math.max(0, (toCamera - 0.15) / 0.3));
       const opacity = (readable * visible).toFixed(2);
       if (label.style.opacity !== opacity) label.style.opacity = opacity;
-      if (readable * visible > 0.01) {
+      // Where the label goes depends only on these. At rest none of them changes, and
+      // the projection below (three matrix products per panel, plus a string) would
+      // rebuild the transform it already has — so it is skipped until one moves.
+      const { camera } = state;
+      const { width, height } = state.size;
+      const pane = body.current;
+      labelInputs.length = 0;
+      labelInputs.push(
+        ringInput.rotation,
+        pane.scale.x,
+        pane.position.y,
+        camera.position.x,
+        camera.position.y,
+        camera.position.z,
+        camera.quaternion.x,
+        camera.quaternion.y,
+        camera.quaternion.z,
+        camera.quaternion.w,
+        width,
+        height,
+        layout.labelWidth,
+        layout.panelWidth,
+        layout.panelHeight,
+      );
+      // Checked only while the label shows, so `placedWith` always holds the inputs of
+      // the last frame that really placed it. A label with no transform yet (first
+      // frame, or a new node) is always placed.
+      if (
+        readable * visible > 0.01 &&
+        (changedSince(placedWith.current, labelInputs) || label.style.transform === "")
+      ) {
         // Project three corners of the pane to screen pixels and map the label's box
         // onto them with a CSS matrix: the text then tilts and scales with the glass.
         const halfWidth = layout.panelWidth / 2;
         const halfHeight = layout.panelHeight / 2;
-        const { width, height } = state.size;
-        const pane = body.current;
         pane.updateWorldMatrix(true, false);
-        toScreen(topLeft, pane, state.camera, -halfWidth, halfHeight, width, height);
-        toScreen(topRight, pane, state.camera, halfWidth, halfHeight, width, height);
-        toScreen(bottomLeft, pane, state.camera, -halfWidth, -halfHeight, width, height);
+        toScreen(topLeft, pane, camera, -halfWidth, halfHeight, width, height);
+        toScreen(topRight, pane, camera, halfWidth, halfHeight, width, height);
+        toScreen(bottomLeft, pane, camera, -halfWidth, -halfHeight, width, height);
         const labelWidth = layout.labelWidth;
         const labelHeight = (labelWidth * layout.panelHeight) / layout.panelWidth;
         const a = (topRight.x - topLeft.x) / labelWidth;
@@ -261,6 +329,12 @@ export function ProjectPanel({
         // Rounded, so a ring at rest produces the same string and no style write.
         const matrix = `matrix(${a.toFixed(4)},${b.toFixed(4)},${c.toFixed(4)},${d.toFixed(4)},${topLeft.x.toFixed(1)},${topLeft.y.toFixed(1)})`;
         if (label.style.transform !== matrix) label.style.transform = matrix;
+        // How much the matrix shrinks the text, for the minimum size in RingScene:
+        // a font size set in CSS is multiplied by this, so CSS alone cannot set a floor.
+        const shrink = Math.hypot(c, d).toFixed(2);
+        if (label.style.getPropertyValue("--pane-scale") !== shrink) {
+          label.style.setProperty("--pane-scale", shrink);
+        }
         const order = String(Math.round(toCamera * 10));
         if (label.style.zIndex !== order) label.style.zIndex = order;
       }
@@ -300,6 +374,7 @@ export function ProjectPanel({
           onPointerOver={(event) => {
             event.stopPropagation();
             hovered.current = true;
+            redraw();
             // On the element under the pointer: the stage's grab cursor would win
             // over one set on <body>.
             const target = event.nativeEvent.target;
@@ -310,13 +385,16 @@ export function ProjectPanel({
           }}
           onPointerDown={() => {
             pressed.current = true;
+            redraw();
           }}
           onPointerUp={() => {
             pressed.current = false;
+            redraw();
           }}
           onPointerOut={() => {
             hovered.current = false;
             pressed.current = false;
+            redraw();
             if (cursorTarget.current) cursorTarget.current.style.cursor = "";
           }}
         >
@@ -377,13 +455,36 @@ export function ProjectPanel({
           />
         </mesh>
 
-        <mesh
-          geometry={geometry.poster}
-          position={[0, layout.panelHeight * 0.1, 0.024]}
-          raycast={() => null}
-        >
-          <meshBasicMaterial ref={art} map={poster} transparent opacity={0} depthWrite={false} />
-        </mesh>
+        {iconArt ? (
+          <mesh
+            geometry={geometry.poster}
+            position={[0, layout.panelHeight * 0.1, 0.024]}
+            raycast={() => null}
+          >
+            <meshBasicMaterial
+              ref={art}
+              map={iconArt.sharp}
+              transparent
+              opacity={0}
+              depthWrite={false}
+            />
+          </mesh>
+        ) : null}
+        {iconArt && tier === "high" ? (
+          <mesh
+            geometry={geometry.poster}
+            position={[0, layout.panelHeight * 0.1, 0.0245]}
+            raycast={() => null}
+          >
+            <meshBasicMaterial
+              ref={softArt}
+              map={iconArt.soft}
+              transparent
+              opacity={0}
+              depthWrite={false}
+            />
+          </mesh>
+        ) : null}
       </group>
     </group>
   );
