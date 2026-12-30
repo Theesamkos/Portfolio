@@ -145,7 +145,8 @@ export function ProjectPanel({
   const softArt = useRef<MeshBasicMaterial>(null);
   /** The icon's opacity before it is split between the sharp and the soft copy. */
   const artLevel = useRef(0);
-  const [soft, setSoft] = useState<Texture | null>(null);
+  /** The icon and its soft copy (textures.ts), once the file has loaded. */
+  const [iconArt, setIconArt] = useState<{ sharp: Texture; soft: Texture } | null>(null);
   /** `labelInputs` as of the last frame that placed this panel's label. */
   const placedWith = useRef<number[]>([]);
   const hovered = useRef(false);
@@ -164,17 +165,23 @@ export function ProjectPanel({
   );
   // The icon is an SVG file drawn as a texture. The browser rasterizes it once at the
   // size written in the file; a failed download just leaves the pane without art.
-  const poster = useMemo(() => {
+  // Loaded in an effect so a download that lands after the panel is gone, or after
+  // its icon changed, is dropped instead of building textures nobody will dispose of.
+  useEffect(() => {
+    let cancelled = false;
     const texture = new TextureLoader().load(icon, (loaded) => {
-      setSoft(softCopy(loaded.image as CanvasImageSource));
+      if (cancelled) return;
+      setIconArt({ sharp: loaded, soft: softCopy(loaded.image as CanvasImageSource) });
       // The icon arrives after the first frame, which on demand may be the only one.
       redraw();
     });
     texture.colorSpace = SRGBColorSpace;
-    return texture;
+    return () => {
+      cancelled = true;
+      texture.dispose();
+    };
   }, [icon]);
-  useEffect(() => () => poster.dispose(), [poster]);
-  useEffect(() => () => soft?.dispose(), [soft]);
+  useEffect(() => () => iconArt?.soft.dispose(), [iconArt]);
   // A panel can unmount while hovered; don't leave the pointer cursor behind.
   useEffect(
     () => () => {
@@ -443,14 +450,22 @@ export function ProjectPanel({
           />
         </mesh>
 
-        <mesh
-          geometry={geometry.poster}
-          position={[0, layout.panelHeight * 0.1, 0.024]}
-          raycast={() => null}
-        >
-          <meshBasicMaterial ref={art} map={poster} transparent opacity={0} depthWrite={false} />
-        </mesh>
-        {tier === "high" && soft ? (
+        {iconArt ? (
+          <mesh
+            geometry={geometry.poster}
+            position={[0, layout.panelHeight * 0.1, 0.024]}
+            raycast={() => null}
+          >
+            <meshBasicMaterial
+              ref={art}
+              map={iconArt.sharp}
+              transparent
+              opacity={0}
+              depthWrite={false}
+            />
+          </mesh>
+        ) : null}
+        {iconArt && tier === "high" ? (
           <mesh
             geometry={geometry.poster}
             position={[0, layout.panelHeight * 0.1, 0.0245]}
@@ -458,7 +473,7 @@ export function ProjectPanel({
           >
             <meshBasicMaterial
               ref={softArt}
-              map={soft}
+              map={iconArt.soft}
               transparent
               opacity={0}
               depthWrite={false}

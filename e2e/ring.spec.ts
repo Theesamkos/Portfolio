@@ -496,3 +496,29 @@ test("under reduced motion the canvas draws on demand and still follows input", 
   const index = Number(/project (\d)/.exec(settled ?? "")?.[1]) - 1;
   await expect.poll(() => labelLeft(index)).toBe(front);
 });
+
+test("under reduced motion a resize leaves each label on its pane", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openRing(page);
+  const frontLabel = () =>
+    page
+      .locator("[data-ring-labels] > div")
+      .first()
+      .evaluate((label) => label.style.transform);
+
+  // A narrower stage moves the camera back. Nothing else asks for a frame here, so
+  // the loop has to carry itself until the labels are placed with the new camera.
+  await page.setViewportSize({ width: 340, height: 700 });
+  await page.waitForTimeout(600);
+  const afterResize = await frontLabel();
+
+  // Turning away and back redraws everything; the label must already have been there.
+  await ring(page).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(status(page)).toHaveText("Math Tiles, project 2 of 8");
+  await page.keyboard.press("ArrowLeft");
+  await expect(status(page)).toHaveText("Software Factory, project 1 of 8");
+  await page.waitForTimeout(300);
+  expect(await frontLabel()).toBe(afterResize);
+});

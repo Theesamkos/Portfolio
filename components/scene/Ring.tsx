@@ -126,6 +126,9 @@ export function Ring({
       // and lands exactly on the target — so a ring at rest writes nothing.
       smoothDamp(turn, rotationFor(frontIndex, count, turn.value), tokens.ringSmoothTime, delta);
     }
+    // The panels ran before this and saw the old angle. If it changed, one more frame
+    // lets them and their labels catch up (it matters when frames are drawn on demand).
+    if (turn.value !== ringInput.rotation) state.invalidate();
     ring.rotation.y = turn.value;
     ringInput.rotation = ring.rotation.y;
     introRef.current += delta;

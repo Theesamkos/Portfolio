@@ -1,12 +1,13 @@
 import { invalidate } from "@react-three/fiber";
 
 /**
- * How many frames one request draws. More than one because the render loop's parts
- * read each other a frame late: the ring turns, and the panels and their labels pick
- * the new angle up on the frame after; the camera moves, and labels are projected
- * with it once it has been rendered.
+ * How many frames one request draws. A margin, not the mechanism: the parts of the
+ * loop that run a frame behind each other (the ring turns, the panels and labels
+ * follow; the camera moves, the labels are projected with it next frame) ask for
+ * their own follow-up frame with `state.invalidate()`. R3F may also cut a pending
+ * count back to one when it resizes, so nothing may rely on this number.
  */
-const FRAMES = 3;
+const FRAMES = 2;
 
 /**
  * Asks the canvas to draw again.
