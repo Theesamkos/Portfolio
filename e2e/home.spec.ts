@@ -62,7 +62,9 @@ test.describe("list view", () => {
     await expect(skipLink).toBeInViewport();
   });
 
-  test("placeholder posters are drawn inline and request no images", async ({ page }) => {
+  test("placeholder posters are drawn inline; the only images are the lazy project icons", async ({
+    page,
+  }) => {
     const imageRequests: string[] = [];
     page.on("request", (request) => {
       if (request.resourceType() === "image" && !request.url().endsWith("/icon.svg")) {
@@ -73,8 +75,18 @@ test.describe("list view", () => {
     await page.goto(LIST);
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
 
-    await expect(page.locator("article > svg")).toHaveCount(8);
-    await expect(page.locator("article img")).toHaveCount(0);
+    await expect(page.locator('article [data-poster="placeholder"] > svg')).toHaveCount(8);
+    // One icon per card, in the middle of its poster — never eager, so never the LCP.
+    const icons = page.locator("article img");
+    await expect(icons).toHaveCount(8);
+    for (const icon of await icons.all()) {
+      await expect(icon).toHaveAttribute("loading", "lazy");
+      await expect(icon).toHaveAttribute("src", /^\/projects\/[a-z0-9-]+\/icon\.svg$/);
+      await expect(icon).toHaveAttribute("alt", "");
+      expect(await icon.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(
+        0,
+      );
+    }
     expect(imageRequests).toEqual([]);
   });
 });
