@@ -1,0 +1,133 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+type NavLink = { readonly label: string; readonly href: string };
+
+/**
+ * A thin band across the viewport, 40% of the way down. The section crossing it is
+ * "where the visitor is". A negative root margin shrinks the observer's box from the
+ * whole viewport to that band, so the browser reports exactly the crossings we want.
+ */
+const READING_LINE = "-40% 0px -59% 0px";
+/** How much of a section must show to count as wholly in view (1 is fragile: borders, rounding). */
+const WHOLLY = 0.9;
+
+/**
+ * The primary nav's links, with the section on screen marked as current.
+ *
+ * The links are plain anchors and work without JavaScript; this only adds the
+ * underline. IntersectionObservers do the watching: the browser tells us when a
+ * section enters or leaves, off the main thread — no scroll listener, and no layout
+ * reads while scrolling.
+ *
+ * Which section is current:
+ * 1. The one the visitor just asked for (a link, or any `#anchor`), for as long as
+ *    any of it is on screen. The page's last sections are short and share one
+ *    screen, so position alone cannot tell "About" from "Contact" down there.
+ * 2. Otherwise the last of: the section on the reading line, and — once the page
+ *    has been scrolled — any section wholly in view. That hands the underline on
+ *    to the short sections near the end, which never reach the line.
+ *
+ * `aria-current="location"` carries the state, and the underline is styled from it,
+ * so what a screen reader hears and what is drawn cannot drift apart.
+ */
+export function NavLinks({ links, className }: { links: readonly NavLink[]; className: string }) {
+  const [current, setCurrent] = useState<string | null>(null);
+  /** The anchor the visitor asked for last; it wins while its section is in view. */
+  const asked = useRef<{ href: string; reached: boolean } | null>(null);
+
+  useEffect(() => {
+    // No observer (a very old browser, or the unit tests' DOM): links without underline.
+    if (typeof IntersectionObserver === "undefined") return;
+    const sections = links.flatMap(({ href }) => {
+      const section = href.startsWith("#") ? document.getElementById(href.slice(1)) : null;
+      return section ? [section] : [];
+    });
+    const top = document.querySelector("[data-hero]");
+    const onLine = new Set<Element>();
+    const inView = new Set<Element>();
+    const wholly = new Set<Element>();
+
+    const update = () => {
+      const wanted = sections.find((section) => `#${section.id}` === asked.current?.href);
+      if (wanted && asked.current) {
+        // Still scrolling toward it, or looking at it: it stays current. Once it has
+        // been reached and then left, position decides again.
+        if (inView.has(wanted)) asked.current.reached = true;
+        if (inView.has(wanted) || !asked.current.reached) return setCurrent(asked.current.href);
+      }
+      asked.current = null;
+      const scrolled = !(top && wholly.has(top));
+      const here = sections.findLast(
+        (section) => onLine.has(section) || (scrolled && wholly.has(section)),
+      );
+      setCurrent(here ? `#${here.id}` : null);
+    };
+
+    const line = new IntersectionObserver(
+      (entries) => {
+        for (const { target, isIntersecting } of entries) {
+          if (isIntersecting) onLine.add(target);
+          else onLine.delete(target);
+        }
+        update();
+      },
+      { rootMargin: READING_LINE },
+    );
+    const view = new IntersectionObserver(
+      (entries) => {
+        for (const { target, isIntersecting, intersectionRatio } of entries) {
+          if (isIntersecting) inView.add(target);
+          else inView.delete(target);
+          if (intersectionRatio >= WHOLLY) wholly.add(target);
+          else wholly.delete(target);
+        }
+        update();
+      },
+      { threshold: [0, WHOLLY] },
+    );
+    for (const section of sections) {
+      line.observe(section);
+      view.observe(section);
+    }
+    if (top) view.observe(top);
+
+    // "View projects", the skip link, a pasted URL: any jump to a section counts as asking.
+    const onHashChange = () => {
+      asked.current = { href: window.location.hash, reached: false };
+      update();
+    };
+    window.addEventListener("hashchange", onHashChange);
+
+    return () => {
+      line.disconnect();
+      view.disconnect();
+      window.removeEventListener("hashchange", onHashChange);
+    };
+  }, [links]);
+
+  return (
+    <ul role="list" className="flex items-center gap-8">
+      {links.map(({ label, href }) => (
+        <li key={label}>
+          <a
+            href={href}
+            aria-current={current === href ? "location" : undefined}
+            // A second click on the same link changes no hash, so say it here too.
+            onClick={() => {
+              if (!href.startsWith("#")) return;
+              asked.current = { href, reached: false };
+              setCurrent(href);
+            }}
+            // The underline is the link's `::after`, so it fades by itself and the link
+            // keeps the one transition `pressable` gives it.
+            className={`${className} after:bg-accent after:duration-hover aria-[current=location]:text-accent-ink relative after:absolute after:inset-x-1 after:bottom-1 after:h-0.5 after:rounded-full after:opacity-0 after:transition-opacity aria-[current=location]:after:opacity-100`}
+          >
+            {label}
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}

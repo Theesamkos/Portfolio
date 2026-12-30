@@ -497,3 +497,40 @@ for (const width of [320, 768, 1024]) {
     }
   });
 }
+
+test("the nav underlines the section on screen, and the one just asked for", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(LIST);
+  const nav = page.getByRole("navigation", { name: "Primary" });
+  const current = nav.locator('a[aria-current="location"]');
+
+  // At the top of the page the hero is on screen: no section is current.
+  await expect(current).toHaveCount(0);
+
+  await page.locator("#projects").scrollIntoViewIfNeeded();
+  await page.mouse.wheel(0, 600);
+  await expect(current).toHaveText("Projects");
+  // The underline is the link's ::after, shown only on the current link.
+  const underline = (name: string) =>
+    nav
+      .getByRole("link", { name, exact: true })
+      .evaluate((link) => getComputedStyle(link, "::after").opacity);
+  await expect.poll(() => underline("Projects")).toBe("1");
+  expect(await underline("About")).toBe("0");
+
+  // About and Contact share the last screen; the link that was followed wins.
+  await nav.getByRole("link", { name: "About", exact: true }).click();
+  await expect(current).toHaveText("About");
+  await nav.getByRole("link", { name: "Contact", exact: true }).click();
+  await expect(current).toHaveText("Contact");
+  await expect(current).toHaveCount(1);
+});
+
+test("the nav pill spans the viewport inside the page gutter", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto(LIST);
+  const pill = (await page.getByRole("banner").locator("> *").first().boundingBox())!;
+  // 32px gutter each side from 1024px.
+  expect(Math.round(pill.x)).toBe(32);
+  expect(Math.round(pill.x + pill.width)).toBe(1920 - 32);
+});
