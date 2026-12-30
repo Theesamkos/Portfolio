@@ -381,3 +381,118 @@ test("a lost WebGL context falls back to the list", async ({ page }) => {
   });
   await expect(page.getByRole("article")).toHaveCount(8);
 });
+
+test("Tab leaves the open panel for the ring, and Shift+Tab comes back", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openRing(page);
+  await ring(page).focus();
+  await page.keyboard.press("Enter");
+
+  // Beside the ring the panel is not modal: the ring stays usable, so Tab must reach it.
+  const dialog = page.getByRole("dialog");
+  const last = dialog.getByRole("button", { name: "Next", exact: true });
+  await last.focus();
+
+  await page.keyboard.press("Tab");
+  await expect(ring(page)).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Previous project" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Next project" })).toBeFocused();
+
+  await ring(page).focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(last).toBeFocused();
+  await expect(dialog).toBeVisible();
+});
+
+test("the no-WebGL note is a live region before it has anything to say", async ({ page }) => {
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args) {
+      if (String(args[0]).startsWith("webgl")) return null;
+      return Reflect.apply(getContext, this, args) as RenderingContext | null;
+    } as typeof getContext;
+
+    // What the note said at the moment it entered the page.
+    const state = window as unknown as { noteAtMount: string | null };
+    state.noteAtMount = null;
+    new MutationObserver(() => {
+      if (state.noteAtMount !== null) return;
+      const note = document.querySelector('[role="status"][data-ring-note="unavailable"]');
+      if (note) state.noteAtMount = note.textContent;
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await page.goto("/");
+
+  await expect(page.getByRole("status").filter({ hasText: "3D view isn't available" })).toBeVisible(
+    { timeout: 10_000 },
+  );
+  // Empty when it mounted, so the text counts as a change and is read out.
+  expect(
+    await page.evaluate(() => (window as unknown as { noteAtMount: string }).noteAtMount),
+  ).toBe("");
+});
+
+test("under reduced motion the canvas draws on demand and still follows input", async ({
+  page,
+}) => {
+  // Count every animation frame the page asks for: a loop that runs shows up here.
+  await page.addInitScript(() => {
+    const state = window as unknown as { frames: number };
+    state.frames = 0;
+    const request = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) => {
+      state.frames += 1;
+      return request(callback);
+    };
+  });
+  const frames = () => page.evaluate(() => (window as unknown as { frames: number }).frames);
+  const framesInOneSecond = async () => {
+    const before = await frames();
+    await page.waitForTimeout(1000);
+    return (await frames()) - before;
+  };
+  /** Where a panel's text sits on screen; the render loop puts it there. */
+  const labelLeft = (index: number) =>
+    page
+      .locator("[data-ring-labels] > div")
+      .nth(index)
+      .evaluate((label) => Math.round(label.getBoundingClientRect().left));
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openRing(page);
+  const canvas = page.locator("[data-frameloop]");
+
+  // Motion allowed: the loop runs every frame. (Software WebGL on a busy test machine
+  // manages far fewer than 60 a second, so the bar is only "clearly running".)
+  await expect(canvas).toHaveAttribute("data-frameloop", "always");
+  expect(await framesInOneSecond()).toBeGreaterThan(6);
+
+  // The setting can change under an open page.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(canvas).toHaveAttribute("data-frameloop", "demand");
+  await page.waitForTimeout(500);
+  expect(await framesInOneSecond()).toBeLessThan(3);
+  const front = await labelLeft(0);
+
+  // A key press draws: the next project's text lands where the front one's was.
+  await ring(page).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(status(page)).toHaveText("Math Tiles, project 2 of 8");
+  await expect.poll(() => labelLeft(1)).toBe(front);
+  await page.waitForTimeout(500);
+  expect(await framesInOneSecond()).toBeLessThan(3);
+
+  // So does a drag — while the pointer is still down, and again when it lets go.
+  const box = (await ring(page).boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.1);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.1, { steps: 8 });
+  await expect.poll(() => labelLeft(1)).toBeLessThan(front - 20);
+  await page.mouse.up();
+  await expect(status(page)).toHaveText(/project [3-5] of 8/);
+  const settled = await status(page).textContent();
+  const index = Number(/project (\d)/.exec(settled ?? "")?.[1]) - 1;
+  await expect.poll(() => labelLeft(index)).toBe(front);
+});
