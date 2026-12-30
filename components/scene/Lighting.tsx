@@ -1,6 +1,7 @@
 "use client";
 
-import { Environment, Lightformer } from "@react-three/drei";
+import { Lightformer } from "@react-three/drei";
+import { StudioEnvironment } from "./StudioEnvironment";
 import type { SceneTokens } from "./tokens";
 
 /**
@@ -8,8 +9,8 @@ import type { SceneTokens } from "./tokens";
  * an environment for the glass to reflect.
  *
  * The environment is built here from a few large light panels and rendered once
- * (`frames={1}`). No HDR file: drei's presets download from a third-party CDN, which
- * the CSP blocks and which would cost a network round trip.
+ * (StudioEnvironment.tsx). No HDR file: drei's presets download from a third-party
+ * CDN, which the CSP blocks and which would cost a network round trip.
  */
 export function Lighting({ tokens }: { tokens: SceneTokens }) {
   return (
@@ -18,7 +19,7 @@ export function Lighting({ tokens }: { tokens: SceneTokens }) {
       <directionalLight position={[-5, 7, 6]} intensity={1.0} color={tokens.accentSoft} />
       <directionalLight position={[6, 3, 4]} intensity={0.3} />
 
-      <Environment resolution={256} frames={1}>
+      <StudioEnvironment>
         <color attach="background" args={[tokens.bgGlow]} />
         {/* Overhead softbox. */}
         <Lightformer
@@ -55,7 +56,7 @@ export function Lighting({ tokens }: { tokens: SceneTokens }) {
           position={[0, -2, 7]}
           scale={[10, 1.5, 1]}
         />
-      </Environment>
+      </StudioEnvironment>
     </>
   );
 }
