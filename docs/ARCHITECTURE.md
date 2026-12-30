@@ -42,10 +42,11 @@ Clicks, keyboard, and AI tool calls all call these same actions. `focusProject` 
 ## 3D scene
 - `components/hud/RingStage.tsx` — the only ring code in the first load. After first paint, when the browser is idle and WebGL exists, it imports the scene with `next/dynamic({ ssr: false })`. `?view=list` skips it.
 - `RingScene.tsx` — root of the lazy chunk: the stage (focusable, labelled), keyboard / drag / swipe / wheel handlers, the DOM labels, the controls and the live region. Mounting it switches to ring view; the list is hidden by CSS and stays in the DOM.
-- `Renderer.tsx` — Canvas setup (WebGL, transparent, pixel ratio per tier up to [1, 2], PerformanceMonitor → `tier`). Only file that knows the renderer.
+- `Renderer.tsx` — Canvas setup (WebGL, transparent, pixel ratio per tier up to [1, 2], PerformanceMonitor → `tier`; `frameloop` is `demand` under reduced motion). Only file that knows the renderer.
 - `Ring.tsx` — positions 8 `ProjectPanel`s on a circle; rotation damped toward the front project in `useFrame`.
-- `ProjectPanel.tsx` — one glass pane; eases scale, lift, opacity and edge glow on refs, and writes a CSS matrix onto its DOM label each frame.
-- `Core.tsx`, `Platform.tsx`, `Lighting.tsx` — the sphere and halo, the disc (reflective on the high tier), lights and a code-built environment.
+- `ProjectPanel.tsx` — one glass pane; eases scale, lift, opacity and edge glow on refs, and writes a CSS matrix (and `--pane-scale`, for the minimum text size) onto its DOM label — only on frames where the ring, the camera or the stage moved.
+- `Core.tsx`, `Platform.tsx`, `Lighting.tsx` — the sphere and halo, the disc (reflective on the high tier), lights and a code-built environment (`StudioEnvironment.tsx`: light panels rendered once into a cube map).
+- `redraw.ts` — asks the canvas for frames when it renders on demand (reduced motion). Store changes are covered in `Renderer.tsx`; anything else that changes the picture calls `redraw()`.
 - `CameraRig.tsx` — fits the ring to the stage and slides when a project is selected, in `useFrame`.
 - `Effects.tsx` — bloom plus the alpha fix for a transparent canvas; off on the low tier.
 - `actions.ts` — turns ring actions and keys into store calls. `lib/ring.ts` — the pure math (angles, shortest turn, drag snap, key map).
