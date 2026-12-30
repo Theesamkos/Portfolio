@@ -538,6 +538,31 @@ test("the nav underlines the section on screen, and the one just asked for", asy
   await expect(current).toHaveCount(1);
 });
 
+test("a page opened at /#about underlines About, not the last section in view", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${LIST}#about`);
+  const current = page
+    .getByRole("navigation", { name: "Primary" })
+    .locator('a[aria-current="location"]');
+  await expect(current).toHaveText("About");
+});
+
+test("scrolling by hand during a jump hands the underline back to position", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(LIST);
+  const nav = page.getByRole("navigation", { name: "Primary" });
+  const current = nav.locator('a[aria-current="location"]');
+
+  // Contact is a long smooth scroll away; the wheel interrupts it almost at once.
+  await nav.getByRole("link", { name: "Contact", exact: true }).click();
+  await expect(current).toHaveText("Contact");
+  await page.mouse.wheel(0, 500);
+  await expect(current).toHaveText("Projects");
+  await expect(page.locator("#contact")).not.toBeInViewport();
+});
+
 test("the nav pill spans the viewport inside the page gutter", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto(LIST);

@@ -19,7 +19,8 @@ const WHOLLY = 0.9;
  * The links are plain anchors and work without JavaScript; this only adds the
  * underline. IntersectionObservers do the watching: the browser tells us when a
  * section enters or leaves, off the main thread — no scroll listener, and no layout
- * reads while scrolling.
+ * reads while scrolling. (The `wheel` / `touchmove` / `keydown` listeners below only
+ * note that the visitor took over a jump; they read nothing and are passive.)
  *
  * Which section is current:
  * 1. The one the visitor just asked for (a link, or any `#anchor`), for as long as
@@ -93,17 +94,36 @@ export function NavLinks({ links, className }: { links: readonly NavLink[]; clas
     }
     if (top) view.observe(top);
 
-    // "View projects", the skip link, a pasted URL: any jump to a section counts as asking.
-    const onHashChange = () => {
-      asked.current = { href: window.location.hash, reached: false };
+    // "View projects", the skip link, a URL that arrives with an anchor: any jump to
+    // a section counts as asking. (`hashchange` does not fire for the URL the page
+    // loaded with, so that one is read here.)
+    const ask = () => {
+      const href = window.location.hash;
+      if (sections.some((section) => `#${section.id}` === href)) {
+        asked.current = { href, reached: false };
+      }
       update();
     };
-    window.addEventListener("hashchange", onHashChange);
+    if (window.location.hash) ask();
+    window.addEventListener("hashchange", ask);
+    // Scrolling by hand before the jump arrives takes the question back; otherwise a
+    // link whose section never came into view would stay underlined for good.
+    const takeBack = () => {
+      if (!asked.current || asked.current.reached) return;
+      asked.current = null;
+      update();
+    };
+    window.addEventListener("wheel", takeBack, { passive: true });
+    window.addEventListener("touchmove", takeBack, { passive: true });
+    window.addEventListener("keydown", takeBack);
 
     return () => {
       line.disconnect();
       view.disconnect();
-      window.removeEventListener("hashchange", onHashChange);
+      window.removeEventListener("hashchange", ask);
+      window.removeEventListener("wheel", takeBack);
+      window.removeEventListener("touchmove", takeBack);
+      window.removeEventListener("keydown", takeBack);
     };
   }, [links]);
 
