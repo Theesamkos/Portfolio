@@ -9,10 +9,10 @@ import { projects } from "@/content/projects";
 import { site } from "@/lib/site";
 
 /** The ring gets only the fields it draws, so the rest of the content stays on the server. */
-const ringProjects = projects.map(({ id, title, pitch, status, order, assets }) => ({
+const ringProjects = projects.map(({ id, title, tagline, status, order, assets }) => ({
   id,
   title,
-  pitch,
+  tagline,
   status,
   order,
   icon: assets.icon,

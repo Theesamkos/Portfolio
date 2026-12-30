@@ -18,7 +18,8 @@ import type { SceneTokens } from "./tokens";
 export type RingProject = {
   id: ProjectId;
   title: string;
-  pitch: string;
+  /** A few words under the title; the full pitch is in the detail panel. */
+  tagline: string;
   status: ProjectStatus;
   order: number;
   /** Site-relative path of the panel's icon, e.g. `/projects/math-tiles/icon.svg`. */

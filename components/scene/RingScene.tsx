@@ -347,12 +347,13 @@ export default function RingScene({
               </span>
               <span className="flex flex-col gap-1">
                 <span className={`leading-tight font-bold ${PANE_TITLE}`}>{project.title}</span>
-                {/* The carousel's panes are too small for a second line of text; there
-                    the pitch is one tap away, in the sheet. */}
+                {/* A few words, not the 90-character pitch: that wrapped to three lines
+                    of small print. The carousel's panes are too small even for this;
+                    there the pitch is one tap away, in the sheet. */}
                 {/* Full ink, not the dimmer shade: the pane under it is tinted glass over
                     a moving scene, and the dim shade fell under 4.5:1 on parts of it. */}
                 <span className={`hidden leading-snug lg:block ${PANE_SMALL}`}>
-                  {project.pitch}
+                  {project.tagline}
                 </span>
               </span>
             </div>

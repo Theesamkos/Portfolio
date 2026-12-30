@@ -45,7 +45,7 @@ const EDGE_BOOST = 5;
 /**
  * The low tier has no post-processing pass, so the browser blends the canvas into the
  * page itself and translucent layers come out heavier. The tint is thinned to match;
- * at full strength the pitch would sit on a band too dark for its contrast.
+ * at full strength the tagline would sit on a band too dark for its contrast.
  */
 const LOW_TIER_TINT = 0.4;
 /**
@@ -101,7 +101,7 @@ export type PanelTextures = { tint: Texture; aura: Texture };
 
 /**
  * One project on the ring: a rounded pane of glass, the project's icon and an outline
- * that lights up when the panel is in front. Its title, pitch and `01 / 08` label are
+ * that lights up when the panel is in front. Its title, tagline and `01 / 08` label are
  * real DOM text (rendered by RingScene, never baked into a texture); this component only
  * tells that DOM node where the pane is on screen.
  *
