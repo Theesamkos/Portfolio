@@ -33,20 +33,22 @@ export function NavBar() {
       <GlassPanel
         strong
         radius="pill"
-        className="flex min-h-14 items-center gap-3 py-1.5 pr-1.5 pl-5 lg:pl-6"
+        // From 1024px a three-column grid, so the links sit in the middle of the pill
+        // and not in the middle of what the name and the buttons leave over.
+        className="flex min-h-14 items-center gap-3 py-1.5 pr-1.5 pl-5 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:pl-6"
       >
         <a
           href="#top"
-          className="text-ink inline-flex min-h-11 shrink-0 items-center text-lg font-bold whitespace-nowrap"
+          className="text-ink inline-flex min-h-11 shrink-0 items-center text-lg font-bold whitespace-nowrap lg:justify-self-start"
         >
           {site.name}
         </a>
 
-        <nav aria-label="Primary" className="mx-auto hidden lg:block">
+        <nav aria-label="Primary" className="hidden lg:block">
           <NavLinks links={navLinks} className={linkClass} />
         </nav>
 
-        <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-0">
+        <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-0 lg:justify-self-end">
           <ViewToggle />
           {/* The wrapper hides it: `hidden` on the Button would lose to its own `inline-flex`. */}
           <span className="hidden lg:contents">

@@ -26,8 +26,8 @@ const ANNOUNCE_DELAY = 150;
  *
  * A live region (`role="status"`) is read out when its content *changes*. One that
  * arrives with its text already inside has not changed, and many screen readers say
- * nothing. So it mounts empty and gets its text a moment later; `min-h-6` holds the
- * line's height meanwhile, so the list below does not move when the text arrives.
+ * nothing. So it mounts empty and gets its text a moment later; the minimum height
+ * (one line plus the padding) holds its place, so the list below does not move.
  */
 export function RingUnavailable() {
   const [said, setSaid] = useState(false);
@@ -39,12 +39,11 @@ export function RingUnavailable() {
     <p
       role="status"
       data-ring-note="unavailable"
-      className={`${noteClass} min-h-6 justify-end pb-2`}
+      className={`${noteClass} min-h-[calc(1lh+0.5rem)] justify-end pb-2`}
     >
       {said ? (
         <>
-          3D view isn&apos;t available here
-          {/* One line on a phone; the rest is still read out. */}
+          3D view isn&apos;t available here {/* One line on a phone; the rest is still read out. */}
           <span className="max-sm:sr-only">— showing the list</span>
         </>
       ) : null}

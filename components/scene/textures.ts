@@ -93,17 +93,29 @@ export function softGlow(tokens: SceneTokens): CanvasTexture {
   });
 }
 
-/** Side of the soft copy, in pixels. The icon is drawn about twice this size on screen. */
-const SOFT_SIZE = 64;
+/** The icon is shrunk to this many pixels a side, which is what throws the detail away… */
+const SOFT_DETAIL = 48;
+/** …and drawn back up to this many, smoothed, so the texture itself has no hard pixels. */
+const SOFT_SIZE = 192;
 
 /**
- * A small copy of an image. Stretched back over the same area, the missing detail
- * reads as a slight blur — the cheapest blur there is: no shader, no extra pass, and
- * it works in every browser (canvas `filter: blur()` does not).
+ * A blurred copy of an image: shrunk, then enlarged again with smoothing. The cheapest
+ * blur there is — no shader, no extra pass — and it works in every browser (canvas
+ * `filter: blur()` does not). Enlarging on the canvas, not on the GPU, matters on a
+ * 2x screen: there the pane's icon is over 200 pixels wide, and a 48-pixel texture
+ * stretched that far shows its pixels as stair-steps instead of a blur.
  */
 export function softCopy(image: CanvasImageSource): CanvasTexture {
+  const small = document.createElement("canvas");
+  small.width = SOFT_DETAIL;
+  small.height = SOFT_DETAIL;
+  const shrink = small.getContext("2d");
+  if (shrink) {
+    shrink.imageSmoothingQuality = "high";
+    shrink.drawImage(image, 0, 0, SOFT_DETAIL, SOFT_DETAIL);
+  }
   return draw(SOFT_SIZE, SOFT_SIZE, (context) => {
     context.imageSmoothingQuality = "high";
-    context.drawImage(image, 0, 0, SOFT_SIZE, SOFT_SIZE);
+    context.drawImage(small, 0, 0, SOFT_SIZE, SOFT_SIZE);
   });
 }

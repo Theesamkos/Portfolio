@@ -516,10 +516,8 @@ test("the nav underlines the section on screen, and the one just asked for", asy
   const nav = page.getByRole("navigation", { name: "Primary" });
   const current = nav.locator('a[aria-current="location"]');
 
-  // At the top of the page the hero is on screen: no section is current.
-  await expect(current).toHaveCount(0);
-
-  await page.locator("#projects").scrollIntoViewIfNeeded();
+  // The projects start under the hero, in the first screen: Projects is current from the top.
+  await expect(current).toHaveText("Projects");
   await page.mouse.wheel(0, 600);
   await expect(current).toHaveText("Projects");
   // The underline is the link's ::after, shown only on the current link.

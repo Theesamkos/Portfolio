@@ -352,7 +352,7 @@ export default function RingScene({
                     there the pitch is one tap away, in the sheet. */}
                 {/* Full ink, not the dimmer shade: the pane under it is tinted glass over
                     a moving scene, and the dim shade fell under 4.5:1 on parts of it. */}
-                <span className={`hidden leading-snug lg:block ${PANE_SMALL}`}>
+                <span className={`hidden leading-snug text-balance lg:block ${PANE_SMALL}`}>
                   {project.tagline}
                 </span>
               </span>

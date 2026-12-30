@@ -5,11 +5,13 @@ import { useEffect, useRef, useState } from "react";
 type NavLink = { readonly label: string; readonly href: string };
 
 /**
- * A thin band across the viewport, 40% of the way down. The section crossing it is
- * "where the visitor is". A negative root margin shrinks the observer's box from the
- * whole viewport to that band, so the browser reports exactly the crossings we want.
+ * A thin band across the viewport, a little below the middle. The section crossing it
+ * is "where the visitor is". A negative root margin shrinks the observer's box from
+ * the whole viewport to that band, so the browser reports exactly the crossings we
+ * want. Below the middle, so that at the top of the page — where the projects start
+ * under the hero — "Projects" is already current on a laptop-height window.
  */
-const READING_LINE = "-40% 0px -59% 0px";
+const READING_LINE = "-55% 0px -44% 0px";
 /** How much of a section must show to count as wholly in view (1 is fragile: borders, rounding). */
 const WHOLLY = 0.9;
 

@@ -245,8 +245,13 @@ export function ProjectPanel({
     const sharp = softArt.current
       ? Math.min(1, Math.max(0, (toCamera - SOFT_BELOW) / (SHARP_ABOVE - SOFT_BELOW)))
       : 1;
-    if (art.current) art.current.opacity = artLevel.current * sharp;
-    if (softArt.current) softArt.current.opacity = artLevel.current * (1 - sharp);
+    // Each copy is at full strength for half of the turn and fades over the other
+    // half. Fading both across the whole turn (`sharp` and `1 - sharp`) left the icon
+    // pale in the middle: two half-transparent layers cover less than one solid one.
+    if (art.current) art.current.opacity = artLevel.current * Math.min(1, 2 * sharp);
+    if (softArt.current) {
+      softArt.current.opacity = artLevel.current * Math.min(1, 2 * (1 - sharp));
+    }
     if (tint.current) tint.current.opacity = dim * visible * (tier === "low" ? LOW_TIER_TINT : 1);
     if (frame.current) frame.current.opacity = 0.9 * dim * visible;
     const glow = (isFront ? 1 : hovered.current ? 0.45 : 0) * visible;
