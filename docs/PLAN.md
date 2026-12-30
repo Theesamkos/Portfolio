@@ -58,6 +58,20 @@ Work one phase at a time on its own branch (`phase/<n>-<name>`). Exact prompts a
 - [x] Start on the low tier when WebGL reports a software renderer — e2e on SwiftShader draws `data-tier="low"`; `?tier=` still wins; 13 unit tests for the renderer names
 - [x] ui-auditor findings fixed; Lighthouse a11y ≥ 95 — audit: 0 high, 3 medium (all fixed; the focus ring has an e2e assertion, the touch-drag case has none), 7 low (4 fixed, 3 under "Later"). Lighthouse accessibility 100 on ring and list, mobile and desktop, against the production build; ring view performance 97 mobile / 100 desktop with CLS 0 after the slot fix (e2e holds layout shift under 0.1 at 1280 and 375)
 
+## Phase 4.5 — Ring and nav hardening
+**Lesson:** Tab follows the DOM, not the screen; reduced motion should change the render loop, not only the CSS.
+Works through items from "Later" while Phase 5 waits on API keys. Branch `feat/phase-4.5-hardening`.
+- [ ] Tab from the non-modal detail panel reaches the ring controls
+- [ ] The "3D view isn't available" note is announced by a live region
+- [ ] Render on demand under reduced motion; redraw on input and focus change only
+- [ ] Label math skipped on frames where ring, camera and stage have not moved
+- [ ] 3D chunk measured before and after; trimmed only where it is a clear win
+- [ ] Nav: active section underlined while scrolling; pill at full viewport width
+- [ ] Ring: blur on the non-front panels (high tier); minimum readable pane title size
+- [ ] Icons on the list cards
+- [ ] A `tagline` (≤ 40 characters) per project on the panes
+- [ ] No regression: Lighthouse, CLS 0, 60 fps on the high tier; code-reviewer and ui-auditor findings fixed
+
 ## Phase 5 — AI guide
 **Lesson:** grounding beats RAG here; tools drive UI; evals test prompts.
 - [ ] Provider config, grounded cached prompt, Zod tools
