@@ -92,3 +92,18 @@ export function softGlow(tokens: SceneTokens): CanvasTexture {
     context.fillRect(0, 0, 128, 128);
   });
 }
+
+/** Side of the soft copy, in pixels. The icon is drawn about twice this size on screen. */
+const SOFT_SIZE = 64;
+
+/**
+ * A small copy of an image. Stretched back over the same area, the missing detail
+ * reads as a slight blur — the cheapest blur there is: no shader, no extra pass, and
+ * it works in every browser (canvas `filter: blur()` does not).
+ */
+export function softCopy(image: CanvasImageSource): CanvasTexture {
+  return draw(SOFT_SIZE, SOFT_SIZE, (context) => {
+    context.imageSmoothingQuality = "high";
+    context.drawImage(image, 0, 0, SOFT_SIZE, SOFT_SIZE);
+  });
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Color,
   SRGBColorSpace,
@@ -21,6 +21,7 @@ import { useUiStore, type Tier } from "@/store/ui";
 import { ease, ringInput, ringLabels, type IntroClock } from "./input";
 import type { RingLayout } from "./layout";
 import { redraw } from "./redraw";
+import { softCopy } from "./textures";
 import type { SceneTokens } from "./tokens";
 
 /** Intro (docs/DESIGN.md): each panel rises 24px and fades in, 60ms after the last. */
@@ -47,6 +48,14 @@ const EDGE_BOOST = 5;
  * at full strength the pitch would sit on a band too dark for its contrast.
  */
 const LOW_TIER_TINT = 0.4;
+/**
+ * High tier: a pane turned away from the camera shows a soft copy of its icon, a
+ * hint of depth of field. `facing` is 1 for the front pane and about 0.7 for its
+ * neighbors (8 panes, 45° apart): fully soft from there back, sharp at the front.
+ * Only the art softens — the text on a pane is never blurred.
+ */
+const SOFT_BELOW = 0.72;
+const SHARP_ABOVE = 0.97;
 /** The glow texture is this much larger than the pane it sits behind. */
 export const AURA_SCALE = 1.5;
 /**
@@ -133,6 +142,10 @@ export function ProjectPanel({
   const edge = useRef<MeshBasicMaterial>(null);
   const aura = useRef<MeshBasicMaterial>(null);
   const art = useRef<MeshBasicMaterial>(null);
+  const softArt = useRef<MeshBasicMaterial>(null);
+  /** The icon's opacity before it is split between the sharp and the soft copy. */
+  const artLevel = useRef(0);
+  const [soft, setSoft] = useState<Texture | null>(null);
   /** `labelInputs` as of the last frame that placed this panel's label. */
   const placedWith = useRef<number[]>([]);
   const hovered = useRef(false);
@@ -152,12 +165,16 @@ export function ProjectPanel({
   // The icon is an SVG file drawn as a texture. The browser rasterizes it once at the
   // size written in the file; a failed download just leaves the pane without art.
   const poster = useMemo(() => {
-    // `redraw`: the icon arrives after the first frame, which on demand may be the only one.
-    const texture = new TextureLoader().load(icon, redraw);
+    const texture = new TextureLoader().load(icon, (loaded) => {
+      setSoft(softCopy(loaded.image as CanvasImageSource));
+      // The icon arrives after the first frame, which on demand may be the only one.
+      redraw();
+    });
     texture.colorSpace = SRGBColorSpace;
     return texture;
   }, [icon]);
   useEffect(() => () => poster.dispose(), [poster]);
+  useEffect(() => () => soft?.dispose(), [soft]);
   // A panel can unmount while hovered; don't leave the pointer cursor behind.
   useEffect(
     () => () => {
@@ -210,15 +227,19 @@ export function ProjectPanel({
         reducedMotion || appear < 1,
       );
     }
-    if (art.current) {
-      art.current.opacity = ease(
-        art.current.opacity,
-        dim * visible,
-        tokens.ringRate,
-        delta,
-        reducedMotion || appear < 1,
-      );
-    }
+    artLevel.current = ease(
+      artLevel.current,
+      dim * visible,
+      tokens.ringRate,
+      delta,
+      reducedMotion || appear < 1,
+    );
+    // Crossfade between the icon and its soft copy as the pane turns away.
+    const sharp = softArt.current
+      ? Math.min(1, Math.max(0, (toCamera - SOFT_BELOW) / (SHARP_ABOVE - SOFT_BELOW)))
+      : 1;
+    if (art.current) art.current.opacity = artLevel.current * sharp;
+    if (softArt.current) softArt.current.opacity = artLevel.current * (1 - sharp);
     if (tint.current) tint.current.opacity = dim * visible * (tier === "low" ? LOW_TIER_TINT : 1);
     if (frame.current) frame.current.opacity = 0.9 * dim * visible;
     const glow = (isFront ? 1 : hovered.current ? 0.45 : 0) * visible;
@@ -423,6 +444,21 @@ export function ProjectPanel({
         >
           <meshBasicMaterial ref={art} map={poster} transparent opacity={0} depthWrite={false} />
         </mesh>
+        {tier === "high" && soft ? (
+          <mesh
+            geometry={geometry.poster}
+            position={[0, layout.panelHeight * 0.1, 0.0245]}
+            raycast={() => null}
+          >
+            <meshBasicMaterial
+              ref={softArt}
+              map={soft}
+              transparent
+              opacity={0}
+              depthWrite={false}
+            />
+          </mesh>
+        ) : null}
       </group>
     </group>
   );
