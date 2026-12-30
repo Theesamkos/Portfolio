@@ -155,3 +155,24 @@ export function smoothDamp(
   spring.value = value;
   spring.velocity = velocity;
 }
+
+/**
+ * Says whether a list of numbers differs from the one remembered in `last`, and
+ * remembers the new one.
+ *
+ * For work that only needs redoing when its inputs move: the render loop collects
+ * what a result depends on (an angle, a camera position, a size), and skips the work
+ * on every frame where this returns false. Both lists are plain arrays reused between
+ * frames, so checking allocates nothing.
+ */
+export function changedSince(last: number[], next: readonly number[]): boolean {
+  let changed = last.length !== next.length;
+  for (let index = 0; index < next.length; index += 1) {
+    if (last[index] !== next[index]) {
+      last[index] = next[index] as number;
+      changed = true;
+    }
+  }
+  last.length = next.length;
+  return changed;
+}

@@ -16,7 +16,7 @@ import {
   Vector3,
 } from "three";
 import type { ProjectId } from "@/content/projects";
-import { facing, panelAngle } from "@/lib/ring";
+import { changedSince, facing, panelAngle } from "@/lib/ring";
 import { useUiStore, type Tier } from "@/store/ui";
 import { ease, ringInput, ringLabels, type IntroClock } from "./input";
 import type { RingLayout } from "./layout";
@@ -60,6 +60,9 @@ const TURN = 0.62;
 const topLeft = new Vector3();
 const topRight = new Vector3();
 const bottomLeft = new Vector3();
+
+/** Scratch list of everything a label's place on screen depends on; reused every frame. */
+const labelInputs: number[] = [];
 
 /** A point on the pane, in the pane's own space → screen pixels (written into `out`). */
 function toScreen(
@@ -130,6 +133,8 @@ export function ProjectPanel({
   const edge = useRef<MeshBasicMaterial>(null);
   const aura = useRef<MeshBasicMaterial>(null);
   const art = useRef<MeshBasicMaterial>(null);
+  /** `labelInputs` as of the last frame that placed this panel's label. */
+  const placedWith = useRef<number[]>([]);
   const hovered = useRef(false);
   const pressed = useRef(false);
   /** The element the hover cursor was set on, so it can be reset on unmount. */
@@ -243,17 +248,45 @@ export function ProjectPanel({
       const readable = Math.min(1, Math.max(0, (toCamera - 0.15) / 0.3));
       const opacity = (readable * visible).toFixed(2);
       if (label.style.opacity !== opacity) label.style.opacity = opacity;
-      if (readable * visible > 0.01) {
+      // Where the label goes depends only on these. At rest none of them changes, and
+      // the projection below (three matrix products per panel, plus a string) would
+      // rebuild the transform it already has — so it is skipped until one moves.
+      const { camera } = state;
+      const { width, height } = state.size;
+      const pane = body.current;
+      labelInputs.length = 0;
+      labelInputs.push(
+        ringInput.rotation,
+        pane.scale.x,
+        pane.position.y,
+        camera.position.x,
+        camera.position.y,
+        camera.position.z,
+        camera.quaternion.x,
+        camera.quaternion.y,
+        camera.quaternion.z,
+        camera.quaternion.w,
+        width,
+        height,
+        layout.labelWidth,
+        layout.panelWidth,
+        layout.panelHeight,
+      );
+      // Checked only while the label shows, so `placedWith` always holds the inputs of
+      // the last frame that really placed it. A label with no transform yet (first
+      // frame, or a new node) is always placed.
+      if (
+        readable * visible > 0.01 &&
+        (changedSince(placedWith.current, labelInputs) || label.style.transform === "")
+      ) {
         // Project three corners of the pane to screen pixels and map the label's box
         // onto them with a CSS matrix: the text then tilts and scales with the glass.
         const halfWidth = layout.panelWidth / 2;
         const halfHeight = layout.panelHeight / 2;
-        const { width, height } = state.size;
-        const pane = body.current;
         pane.updateWorldMatrix(true, false);
-        toScreen(topLeft, pane, state.camera, -halfWidth, halfHeight, width, height);
-        toScreen(topRight, pane, state.camera, halfWidth, halfHeight, width, height);
-        toScreen(bottomLeft, pane, state.camera, -halfWidth, -halfHeight, width, height);
+        toScreen(topLeft, pane, camera, -halfWidth, halfHeight, width, height);
+        toScreen(topRight, pane, camera, halfWidth, halfHeight, width, height);
+        toScreen(bottomLeft, pane, camera, -halfWidth, -halfHeight, width, height);
         const labelWidth = layout.labelWidth;
         const labelHeight = (labelWidth * layout.panelHeight) / layout.panelWidth;
         const a = (topRight.x - topLeft.x) / labelWidth;
